@@ -1,0 +1,40 @@
+name: ci
+# 1. the desk UI type-checks and builds
+# 2. RefundWorkflow logic on Temporal's time-skipping test server (agents mocked): auto-approve, deny,
+#    human approval with durable reminders, approval deadline, agent failure
+# 3. live: the desk and the Temporal UI answer through the tunnel, both behind Keycloak sign-in
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+
+env:
+  DOMAIN: jainosoft.com
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: cd web && npm ci --no-audit --no-fund && npx tsc --noEmit && npx vite build
+  workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r orchestrator/requirements.txt pytest pytest-asyncio
+      - run: python -m pytest -q e2e/test_workflow.py -p no:cacheprovider
+  live:
+    needs: [ui, workflow]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q httpx pytest
+      - run: python -m pytest -q e2e/test_live.py -p no:cacheprovider

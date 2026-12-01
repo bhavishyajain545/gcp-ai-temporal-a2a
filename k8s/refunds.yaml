@@ -1,0 +1,210 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: refunds
+  labels: {app.kubernetes.io/part-of: ai-platform, project: temporal-a2a}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: triage-agent, namespace: refunds}
+spec:
+  selector: {app: triage-agent}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: triage-agent, namespace: refunds, labels: {tier: agent}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: triage-agent}}
+  template:
+    metadata:
+      labels: {app: triage-agent, tier: agent}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+      - name: agent
+        image: ${REGISTRY}/refund-agents:${IMAGE_TAG}
+        env:
+        - {name: AGENT, value: triage}
+        - {name: PUBLIC_URL, value: "http://triage-agent.refunds.svc.cluster.local:8080"}
+        - {name: ISSUER, value: "https://auth.${DOMAIN}/realms/mcp"}
+        - {name: CALLER_ROLE, value: refund-orchestrator}
+        - {name: AGENTS_CLIENT_ID, value: refund-agents}
+        - {name: HUMAN_APPROVAL_ABOVE, value: "5000"}
+        - {name: REFUND_WINDOW_DAYS, value: "30"}
+        envFrom: [{secretRef: {name: agents-secrets}}]
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ledger-agent, namespace: refunds}
+spec:
+  selector: {app: ledger-agent}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ledger-agent, namespace: refunds, labels: {tier: agent}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ledger-agent}}
+  template:
+    metadata:
+      labels: {app: ledger-agent, tier: agent}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+      - name: agent
+        image: ${REGISTRY}/refund-agents:${IMAGE_TAG}
+        env:
+        - {name: AGENT, value: ledger}
+        - {name: PUBLIC_URL, value: "http://ledger-agent.refunds.svc.cluster.local:8080"}
+        - {name: ISSUER, value: "https://auth.${DOMAIN}/realms/mcp"}
+        - {name: CALLER_ROLE, value: refund-orchestrator}
+        - {name: AGENTS_CLIENT_ID, value: refund-agents}
+        - {name: HUMAN_APPROVAL_ABOVE, value: "5000"}
+        - {name: REFUND_WINDOW_DAYS, value: "30"}
+        envFrom: [{secretRef: {name: agents-secrets}}]
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: policy-agent, namespace: refunds}
+spec:
+  selector: {app: policy-agent}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: policy-agent, namespace: refunds, labels: {tier: agent}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: policy-agent}}
+  template:
+    metadata:
+      labels: {app: policy-agent, tier: agent}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+      - name: agent
+        image: ${REGISTRY}/refund-agents:${IMAGE_TAG}
+        env:
+        - {name: AGENT, value: policy}
+        - {name: PUBLIC_URL, value: "http://policy-agent.refunds.svc.cluster.local:8080"}
+        - {name: ISSUER, value: "https://auth.${DOMAIN}/realms/mcp"}
+        - {name: CALLER_ROLE, value: refund-orchestrator}
+        - {name: AGENTS_CLIENT_ID, value: refund-agents}
+        - {name: HUMAN_APPROVAL_ABOVE, value: "5000"}
+        - {name: REFUND_WINDOW_DAYS, value: "30"}
+        envFrom: [{secretRef: {name: agents-secrets}}]
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: comms-agent, namespace: refunds}
+spec:
+  selector: {app: comms-agent}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: comms-agent, namespace: refunds, labels: {tier: agent}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: comms-agent}}
+  template:
+    metadata:
+      labels: {app: comms-agent, tier: agent}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+      - name: agent
+        image: ${REGISTRY}/refund-agents:${IMAGE_TAG}
+        env:
+        - {name: AGENT, value: comms}
+        - {name: PUBLIC_URL, value: "http://comms-agent.refunds.svc.cluster.local:8080"}
+        - {name: ISSUER, value: "https://auth.${DOMAIN}/realms/mcp"}
+        - {name: CALLER_ROLE, value: refund-orchestrator}
+        - {name: AGENTS_CLIENT_ID, value: refund-agents}
+        - {name: HUMAN_APPROVAL_ABOVE, value: "5000"}
+        - {name: REFUND_WINDOW_DAYS, value: "30"}
+        envFrom: [{secretRef: {name: agents-secrets}}]
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+---
+# Two workers on task queue `refunds`: either can be killed mid-step; Temporal hands the work to the other.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: worker, namespace: refunds}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata:
+      labels: {app: worker}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      terminationGracePeriodSeconds: 5
+      containers:
+      - name: worker
+        image: ${REGISTRY}/refund-orchestrator:${IMAGE_TAG}
+        command: ["python", "worker.py"]
+        env:
+        - {name: TEMPORAL_ADDRESS, value: "temporal-frontend.temporal.svc.cluster.local:7233"}
+        - {name: TEMPORAL_NAMESPACE, value: refunds}
+        - {name: ORCH_CLIENT_ID, value: refund-orchestrator}
+        envFrom: [{secretRef: {name: orchestrator-secrets}}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: desk, namespace: refunds}
+spec:
+  selector: {app: desk}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: desk, namespace: refunds}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: desk}}
+  template:
+    metadata:
+      labels: {app: desk}
+    spec:
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+      - name: desk
+        image: ${REGISTRY}/refund-orchestrator:${IMAGE_TAG}
+        command: ["uvicorn", "desk:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "*"]
+        env:
+        - {name: ISSUER, value: "https://auth.${DOMAIN}/realms/mcp"}
+        - {name: CLIENT_ID, value: refund-desk}
+        - {name: PUBLIC_URL, value: "https://refunds.${DOMAIN}"}
+        - {name: TEMPORAL_UI, value: "https://temporal.${DOMAIN}"}
+        - {name: TEMPORAL_ADDRESS, value: "temporal-frontend.temporal.svc.cluster.local:7233"}
+        - {name: TEMPORAL_NAMESPACE, value: refunds}
+        envFrom: [{secretRef: {name: orchestrator-secrets}}]
+        ports: [{containerPort: 8080}]
+        resources: {requests: {cpu: 100m, memory: 192Mi}, limits: {memory: 384Mi}}
+        readinessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 10}
+---
+# Only the workers may open a connection to an agent (the bearer check inside each agent is the second lock).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: agents-from-workers, namespace: refunds}
+spec:
+  podSelector: {matchLabels: {tier: agent}}
+  policyTypes: [Ingress]
+  ingress:
+  - from: [{podSelector: {matchLabels: {app: worker}}}]
+    ports: [{port: 8080}]

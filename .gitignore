@@ -1,0 +1,13 @@
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.lock.hcl
+__pycache__/
+*.pyc
+.image_tag
+desk/static/
+web/node_modules/
+demo/_video/
+demo/take*.log
+demo/measured.json
+.pytest_cache/

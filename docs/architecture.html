@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Durable refund agents</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#070b16;--ink:#e9eefb;--mut:#8b97b8;--line:#1e2a4a;--card:#0e1629;--ok:#36c38c;--bad:#ff6b6b;--warn:#f5b942;--acc:#6aa6ff;--vio:#b68cff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 22px}
+h1{font-size:22px;margin:0 0 4px}h1 span{color:var(--mut);font-weight:400}.sub{color:var(--mut);margin-bottom:12px}
+svg{width:100%;height:auto;display:block}
+.lbl{font:600 15px ui-sans-serif,system-ui,sans-serif;fill:var(--ink)}.sm{font:12.5px ui-sans-serif,system-ui,sans-serif;fill:var(--mut)}.mono{font:12.5px ui-monospace,Consolas,monospace;fill:#c9d6ff}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.5}.lane{fill:none;stroke:var(--line);stroke-dasharray:4 6}
+.st{fill:#0b1a30;stroke:#2a4a80;stroke-width:1.5}.st.on{stroke:var(--acc);filter:drop-shadow(0 0 8px rgba(106,166,255,.55))}
+.st.bad{stroke:var(--bad);filter:drop-shadow(0 0 10px rgba(255,107,107,.6))}.st.warn{stroke:var(--warn);filter:drop-shadow(0 0 10px rgba(245,185,66,.6))}.st.ok{stroke:var(--ok);filter:drop-shadow(0 0 10px rgba(54,195,140,.6))}.st.vio{stroke:var(--vio);filter:drop-shadow(0 0 10px rgba(182,140,255,.6))}
+.dead{opacity:.35}
+.pkt{filter:drop-shadow(0 0 6px currentColor)}
+#log{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:13px ui-monospace,Consolas,monospace;color:#c9d6ff;min-height:92px;white-space:pre-wrap}
+#log .ok{color:var(--ok)}#log .warn{color:var(--warn)}#log .bad{color:var(--bad)}#log .mut{color:var(--mut)}#log .vio{color:var(--vio)}#log .acc{color:var(--acc)}
+.wm{position:fixed;right:14px;bottom:10px;color:#2d3a5c;font-size:12px}
+</style></head>
+<body><div class="wrap">
+<h1>Durable refund agents <span>· Temporal workflows that call A2A agents, survive dead workers and move money once</span></h1>
+<div class="sub">A refund case is a Temporal workflow → four A2A agents (triage · ledger · policy · comms) on the platform's MCP gateway and LLM door → a person approves large refunds (durable timer, reminders, signal) → an idempotent, heartbeating refund activity → the customer reply · every step in Temporal's event history</div>
+
+<svg viewBox="0 0 1500 640" xmlns="http://www.w3.org/2000/svg" aria-label="architecture">
+  <rect x="20" y="40" width="300" height="440" class="lane" rx="14"/><text x="34" y="30" class="sm">PEOPLE + TEMPORAL · namespace temporal</text>
+  <rect x="350" y="40" width="420" height="440" class="lane" rx="14"/><text x="364" y="30" class="sm">THE WORKFLOW · task queue refunds · namespace refunds</text>
+  <rect x="800" y="40" width="680" height="440" class="lane" rx="14"/><text x="814" y="30" class="sm">A2A AGENTS · and the platform they use (projects 1 and 2)</text>
+
+  <g id="desk"><rect x="40" y="62" width="260" height="88" rx="12" class="st"/><text x="56" y="86" class="lbl">refund desk</text>
+    <text x="56" y="106" class="sm">refunds.jainosoft.com · Keycloak</text><text x="56" y="124" class="mono">start · query status · signal</text><text x="56" y="140" class="sm">only mcp-admin can decide</text></g>
+  <g id="tmp"><rect x="40" y="164" width="260" height="122" rx="12" class="st"/><text x="56" y="188" class="lbl">Temporal 1.32 (Helm)</text>
+    <text x="56" y="208" class="sm">frontend · history · matching · worker</text><text x="56" y="226" class="mono">event history = the case</text><text x="56" y="244" class="mono">durable timers · signals</text>
+    <text x="56" y="262" class="sm">Postgres persistence + visibility</text><text x="56" y="278" class="sm">UI: temporal.jainosoft.com (OIDC)</text></g>
+  <g id="admin"><rect x="40" y="300" width="260" height="70" rx="12" class="st"/><text x="56" y="324" class="lbl">the approver (alice)</text><text x="56" y="342" class="sm">mcp-admin · reads policy's reasons</text><text x="56" y="358" class="mono">signal decide {approve, note}</text></g>
+  <g id="money"><rect x="40" y="384" width="260" height="80" rx="12" class="st"/><text x="56" y="408" class="lbl">money ledger</text><text x="56" y="426" class="mono">refunds(case_id PRIMARY KEY)</text><text x="56" y="444" class="mono">ON CONFLICT DO NOTHING</text><text x="56" y="460" class="sm">+ payment_attempts (audit)</text></g>
+
+  <rect x="370" y="60" width="380" height="270" rx="14" class="box" style="stroke:#22505a"/>
+  <text x="386" y="86" class="lbl" style="fill:#7fe0d0">RefundWorkflow</text>
+  <g id="w1"><rect x="386" y="100" width="170" height="50" rx="10" class="st"/><text x="398" y="121" class="lbl">1 · triage</text><text x="398" y="139" class="sm">A2A → triage-agent</text></g>
+  <g id="w2"><rect x="566" y="100" width="170" height="50" rx="10" class="st"/><text x="578" y="121" class="lbl">2 · lookup</text><text x="578" y="139" class="sm">A2A → ledger-agent</text></g>
+  <g id="w3"><rect x="566" y="160" width="170" height="50" rx="10" class="st"/><text x="578" y="181" class="lbl">3 · decide</text><text x="578" y="199" class="sm">A2A → policy-agent</text></g>
+  <g id="w4"><rect x="386" y="160" width="170" height="50" rx="10" class="st"/><text x="398" y="181" class="lbl">4 · a person?</text><text x="398" y="199" class="sm">timer · reminders · signal</text></g>
+  <g id="w5"><rect x="386" y="220" width="170" height="50" rx="10" class="st"/><text x="398" y="241" class="lbl">5 · issue_refund</text><text x="398" y="259" class="sm">heartbeat 8 s · idempotent</text></g>
+  <g id="w6"><rect x="566" y="220" width="170" height="50" rx="10" class="st"/><text x="578" y="241" class="lbl">6 · notify</text><text x="578" y="259" class="sm">A2A → comms-agent</text></g>
+  <text x="386" y="292" class="sm">retries: agents 6× with backoff · refund 10× · an agent's</text><text x="386" y="308" class="sm">own error is final (non-retryable) · state readable by query</text>
+
+  <g id="wa"><rect x="370" y="346" width="180" height="118" rx="12" class="st"/><text x="386" y="370" class="lbl">worker A</text><text x="386" y="390" class="sm">workflows + activities</text><text x="386" y="408" class="mono">token: refund-</text><text x="386" y="424" class="mono">orchestrator</text><text x="386" y="446" class="sm">can die at any step</text></g>
+  <g id="wb"><rect x="570" y="346" width="180" height="118" rx="12" class="st"/><text x="586" y="370" class="lbl">worker B</text><text x="586" y="390" class="sm">same task queue</text><text x="586" y="408" class="mono">replays history,</text><text x="586" y="424" class="mono">continues the step</text><text x="586" y="446" class="sm">no step lost or doubled</text></g>
+
+  <g id="at"><rect x="820" y="62" width="150" height="96" rx="12" class="st"/><text x="834" y="86" class="lbl">triage-agent</text><text x="834" y="106" class="sm">masks first, then</text><text x="834" y="122" class="sm">classifies (auto)</text><text x="834" y="144" class="mono">agent card</text></g>
+  <g id="al"><rect x="984" y="62" width="150" height="96" rx="12" class="st"/><text x="998" y="86" class="lbl">ledger-agent</text><text x="998" y="106" class="sm">order via MCP,</text><text x="998" y="122" class="sm">read-only SQL</text><text x="998" y="144" class="mono">no model</text></g>
+  <g id="ap"><rect x="1148" y="62" width="150" height="96" rx="12" class="st"/><text x="1162" y="86" class="lbl">policy-agent</text><text x="1162" y="106" class="sm">rules decide;</text><text x="1162" y="122" class="sm">model explains</text><text x="1162" y="144" class="mono">human &gt; $5,000</text></g>
+  <g id="ac"><rect x="1312" y="62" width="150" height="96" rx="12" class="st"/><text x="1326" y="86" class="lbl">comms-agent</text><text x="1326" y="106" class="sm">reply draft with</text><text x="1326" y="122" class="sm">&lt;PERSON&gt; placeholder</text><text x="1326" y="144" class="mono">name filled later</text></g>
+  <rect x="820" y="170" width="642" height="58" rx="12" class="box"/><text x="836" y="194" class="lbl">every agent: A2A 1.0 JSON-RPC (a2a-sdk 1.4) · bearer JWT checked in the agent</text>
+  <text x="836" y="214" class="sm">needs realm role refund-orchestrator: 401 without a token, 403 with the wrong role · NetworkPolicy: workers only</text>
+
+  <g id="pii"><rect x="820" y="244" width="150" height="100" rx="12" class="st"/><text x="834" y="268" class="lbl">Presidio</text><text x="834" y="288" class="sm">/mask · project 2</text><text x="834" y="306" class="sm">email, phone →</text><text x="834" y="322" class="sm">placeholders</text></g>
+  <g id="mcp"><rect x="984" y="244" width="150" height="100" rx="12" class="st"/><text x="998" y="268" class="lbl">MCP gateway</text><text x="998" y="288" class="sm">project 1 · CEL</text><text x="998" y="306" class="mono">ops-db_query_</text><text x="998" y="322" class="mono">readonly</text></g>
+  <g id="door"><rect x="1148" y="244" width="314" height="100" rx="12" class="st"/><text x="1162" y="268" class="lbl">LLM door · project 2</text><text x="1162" y="288" class="sm">auto router · gemini-3.5-flash(-lite) · guards</text><text x="1162" y="306" class="sm">budget + ledger per identity</text><text x="1162" y="324" class="mono">service-account-refund-agents</text></g>
+  <rect x="820" y="360" width="642" height="104" rx="12" class="box"/><text x="836" y="384" class="lbl">two identities, two jobs</text>
+  <text x="836" y="404" class="sm">refund-orchestrator (the workers): may call the four agents, nothing else on the platform</text>
+  <text x="836" y="420" class="sm">refund-agents (the agents): mcp-user on the gateway and the LLM door; cannot call the agents</text>
+  <text x="836" y="446" class="mono">rules decide money · models only write words</text>
+
+  <path d="M170 150 L170 164" stroke="#2a4a80" stroke-width="1.5"/>
+  <path d="M300 225 C335 225 340 405 370 405" fill="none" stroke="#2a4a80" stroke-width="1.5"/>
+  <path d="M750 125 C780 125 790 110 820 110" fill="none" stroke="#2a4a80" stroke-width="1.5"/>
+
+  <circle id="p" class="pkt" r="7" fill="#6aa6ff" style="color:#6aa6ff" cx="-20" cy="-20"/>
+  <g transform="translate(40,510)">
+    <text x="0" y="0" class="sm">MEASURED (recorded run)</text>
+    <text x="0" y="26" class="lbl" id="m1">·</text><text x="0" y="50" class="lbl" id="m2">·</text><text x="0" y="74" class="lbl" id="m3">·</text><text x="0" y="98" class="lbl" id="m4">·</text><text x="0" y="122" class="lbl" id="m5">·</text>
+  </g>
+</svg>
+<div id="log"></div></div>
+<div class="wm">bhavishyajain545 · gcp-ai-temporal-a2a</div>
+<script>
+const MEAS = window.MEASURED || ["auto-approved case: 4 A2A calls → refunded and replied in 26 s","large case: parked on a durable timer, reminder sent, approved by a person → refunded","worker killed after the money moved: retried on the other worker in ~20 s · 1 refund row, the retry said \"already refunded\"","agents: 401 without a token · 403 with the wrong role · NetworkPolicy blocks other pods","cost: ~3 model calls a case through the LLM door (flash / flash-lite)"];
+MEAS.forEach((t,i)=>{const el=document.getElementById('m'+(i+1)); if(el) el.textContent=t;});
+const log=document.getElementById('log'); function say(c,t){const d=document.createElement('div'); d.className=c; d.textContent=t; log.appendChild(d); while(log.children.length>5) log.removeChild(log.firstChild);}
+const IDS=['desk','tmp','admin','money','w1','w2','w3','w4','w5','w6','wa','wb','at','al','ap','ac','pii','mcp','door'];
+function st(k,c){document.querySelector('#'+k+' rect').setAttribute('class','st'+(c?' '+c:''));} function clr(){IDS.forEach(k=>st(k,'')); document.getElementById('wa').classList.remove('dead');}
+const W={desk:[170,106],tmp:[170,225],admin:[170,335],money:[170,424],w1:[471,125],w2:[651,125],w3:[651,185],w4:[471,185],w5:[471,245],w6:[651,245],wa:[460,405],wb:[660,405],at:[895,110],al:[1059,110],ap:[1223,110],ac:[1387,110],pii:[895,294],mcp:[1059,294],door:[1305,294]};
+const p=document.getElementById('p'); const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function move(a,b,ms){return new Promise(res=>{const t0=performance.now(); function f(t){const k=Math.min(1,(t-t0)/ms); const e=k<.5?2*k*k:-1+(4-2*k)*k; p.setAttribute('cx',a[0]+(b[0]-a[0])*e); p.setAttribute('cy',a[1]+(b[1]-a[1])*e); if(k<1) requestAnimationFrame(f); else res();} requestAnimationFrame(f);});}
+function color(c){p.setAttribute('fill',c); p.style.color=c;} function hide(){p.setAttribute('cx',-20); p.setAttribute('cy',-20);}
+async function agent(step, ag, extra){ await move(W.wa,W[step],350); st(step,'on'); await move(W[step],W[ag],600); st(ag,'on'); if(extra){ for(const x of extra){ await move(W[ag],W[x],400); st(x,'ok'); await move(W[x],W[ag],400); st(x,''); } } await move(W[ag],W.wa,600); st(ag,''); st(step,'ok'); }
+async function loop(){clr(); color('#6aa6ff');
+ st('desk','on'); say('acc','14:13:28  refund-477-…  opened on the desk: "nothing reached me, refund urgently, call +91 98…"'); await sleep(600);
+ await move(W.desk,W.tmp,500); st('tmp','on'); say('mut','           StartWorkflow RefundWorkflow → task queue refunds'); await move(W.tmp,W.wa,700); st('wa','on');
+ await agent('w1','at',['pii','door']); say('ok','A2A       triage-agent: not_delivered · urgency high (phone masked before the model saw it)');
+ await agent('w2','al',['mcp']); say('ok','A2A       ledger-agent: order 477 · $9,059.39 · delivered 2 days ago (ops-db via the MCP gateway)');
+ await agent('w3','ap',['door']); say('warn','A2A       policy-agent: decision human · rule amount_above_threshold ($5,000)');
+ color('#f5b942'); await move(W.wa,W.w4,400); st('w4','warn'); await move(W.w4,W.tmp,700); st('tmp','warn'); say('warn','timer     parked on a durable timer · reminder #1 recorded · the workers hold nothing in memory'); await sleep(800);
+ await move(W.tmp,W.admin,500); st('admin','warn'); await sleep(500); color('#36c38c'); st('admin','ok'); say('ok','signal    decide {approve: true, by: alice, note: "verified with courier"}'); await move(W.admin,W.tmp,500); st('tmp','on'); await move(W.tmp,W.wa,700); st('w4','ok');
+ color('#b68cff'); await move(W.wa,W.w5,400); st('w5','vio'); await move(W.w5,W.money,900); st('money','vio'); say('vio','activity  issue_refund attempt 1 on worker A: money moved, refund row written…'); await sleep(500);
+ color('#ff6b6b'); st('wa','bad'); document.getElementById('wa').classList.add('dead'); say('bad','kill      worker A force-deleted before it reported back (no heartbeat for 8 s)'); await sleep(1100);
+ await move(W.wa,W.tmp,600); st('tmp','bad'); say('bad','temporal  activity heartbeat timeout → retry, attempt 2'); await sleep(400);
+ color('#f5b942'); await move(W.tmp,W.wb,800); st('wb','on'); await move(W.wb,W.money,900); st('money','warn'); say('warn','activity  attempt 2 on worker B: row for this case already exists → "already refunded", returns it'); await move(W.money,W.wb,700); st('w5','ok');
+ color('#36c38c'); await move(W.wb,W.w6,400); st('w6','on'); await move(W.w6,W.ac,700); st('ac','on'); await move(W.ac,W.door,400); await move(W.door,W.ac,400); await move(W.ac,W.wb,700); st('ac',''); st('w6','ok');
+ say('ok','done      1 refund of $9,059.39 · reply drafted, name filled in by the workflow · 52 events in history'); await move(W.wb,W.desk,900); st('desk','ok'); await sleep(1600); hide(); clr();}
+(async()=>{await sleep(700); while(true){await loop(); await sleep(1500);}})();
+</script></body></html>

@@ -1,0 +1,21 @@
+substitutions:
+  _TAG: v1
+  _REGION: us-central1
+  _REPO: apps
+steps:
+- id: agents
+  name: gcr.io/cloud-builders/docker
+  args: ['build', '-t', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/refund-agents:${_TAG}', 'agents']
+  waitFor: ['-']
+- id: orchestrator
+  name: gcr.io/cloud-builders/docker
+  args: ['build', '-t', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/refund-orchestrator:${_TAG}', '-f', 'orchestrator/Dockerfile', '.']
+  waitFor: ['-']
+images:
+- '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/refund-agents:${_TAG}'
+- '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/refund-orchestrator:${_TAG}'
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/sa-build@${PROJECT_ID}.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 1200s

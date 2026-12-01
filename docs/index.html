@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Durable refund agents</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Temporal workflows that call four A2A agents on GKE Autopilot: a refund case survives a killed worker, waits durably for a person, and moves money exactly once.">
+<style>
+:root{--bg:#070b16;--ink:#e9eefb;--mut:#8b97b8;--line:#1e2a4a;--card:#0e1629;--ok:#36c38c;--bad:#ff6b6b;--warn:#f5b942;--acc:#6aa6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 22px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px}h1 small{display:block;font-size:17px;color:var(--mut);font-weight:400;margin-top:6px}
+h2{font-size:20px;margin:40px 0 12px;color:#fff}p{margin:8px 0}a{color:var(--acc)}
+code{font:14px ui-monospace,Consolas,monospace;background:#0b1326;padding:1px 6px;border-radius:5px;color:#c9d6ff}
+pre{background:#0b1326;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font:13.5px ui-monospace,Consolas,monospace;color:#c9d6ff}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.pill{border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--mut)}.pill b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card .n{font-size:28px;font-weight:700;color:#fff;letter-spacing:-.5px}.card .l{color:var(--mut);font-size:13px;margin-top:4px}
+iframe{width:100%;aspect-ratio:1500/800;border:1px solid var(--line);border-radius:12px;background:#070b16}
+video,img.shot{width:100%;border-radius:12px;border:1px solid var(--line);background:#000;display:block}
+table{width:100%;border-collapse:collapse;margin:10px 0}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}th{color:var(--mut);font-weight:500;font-size:13px}
+.foot{margin-top:50px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:640px){h1{font-size:26px}.wrap{padding:20px 16px 60px}}
+</style></head>
+<body><div class="wrap">
+<h1>Durable refund agents<small>Temporal workflows that call four A2A agents · a killed worker loses nothing · a person approves large refunds · money moves once</small></h1>
+<div class="row"><span class="pill"><b>Temporal</b> 1.32 · Helm 1.8</span><span class="pill"><b>A2A</b> 1.0 · a2a-sdk 1.4</span><span class="pill"><b>MCP gateway</b> (project 1)</span><span class="pill"><b>LLM door</b> + Presidio (project 2)</span><span class="pill"><b>Keycloak</b> · 2 service accounts</span><span class="pill"><b>Postgres</b></span><span class="pill"><b>React</b> desk</span><span class="pill"><b>GKE Autopilot</b></span></div>
+<p>Repo: <a href="https://github.com/bhavishyajain545/gcp-ai-temporal-a2a">github.com/bhavishyajain545/gcp-ai-temporal-a2a</a> · rebuild: <a href="https://github.com/bhavishyajain545/gcp-ai-temporal-a2a/blob/main/REBUILD.md">REBUILD.md</a> · series: <a href="https://bhavishyajain545.github.io/gcp-ai-mcp-gateway/">1 MCP gateway</a> · <a href="https://bhavishyajain545.github.io/gcp-ai-llm-router/">2 LLM router</a> · <a href="https://bhavishyajain545.github.io/gcp-ai-n8n-hub/">3 n8n hub</a> · <a href="https://bhavishyajain545.github.io/gcp-ai-incident-copilot/">4 incident copilot</a></p>
+
+<h2>Demo (narrated)</h2>
+<video controls preload="metadata" poster="poster.webp" src="https://github.com/bhavishyajain545/gcp-ai-temporal-a2a/raw/main/demo/demo.mp4"></video>
+
+<h2>Measured on the recorded run</h2>
+<div class="grid" id="cards">
+<div class="card"><div class="n" id="n1">26 s</div><div class="l">an auto-approved case end to end: four A2A calls (triage, ledger, policy, comms), the refund, the reply</div></div>
+<div class="card"><div class="n" id="n2">~20 s</div><div class="l">from killing the worker that had just moved the money to the case completing on the other worker (8 s heartbeat timeout + retry)</div></div>
+<div class="card"><div class="n">1</div><div class="l">refund row per case, every time: the retry found the row (<code>PRIMARY KEY case_id</code>) and recorded "already refunded"</div></div>
+<div class="card"><div class="n">0</div><div class="l">workflow state held in a worker: the approval wait is a durable timer with reminders, the decision a signal</div></div>
+<div class="card"><div class="n">401 / 403</div><div class="l">what an agent answers without a token, and with a token that lacks the orchestrator role; a NetworkPolicy blocks every other pod</div></div>
+</div>
+
+<h2>How it works</h2>
+<iframe src="architecture.html" title="architecture" loading="lazy"></iframe>
+
+<h2>The case, step by step</h2>
+<table>
+<tr><th>step</th><th>what happens</th><th>where</th></tr>
+<tr><td>open</td><td>the desk starts <code>RefundWorkflow</code> (id <code>refund-&lt;order&gt;-&lt;suffix&gt;</code>) on task queue <code>refunds</code>; the desk keeps no state, it lists workflows (visibility) and reads them with a query</td><td>Temporal</td></tr>
+<tr><td>triage</td><td>activity <code>call_agent</code> sends an A2A message (a data part) to triage-agent; the agent masks personal data with Presidio, then classifies with the <code>auto</code> route</td><td>A2A · LLM door</td></tr>
+<tr><td>lookup</td><td>ledger-agent runs one read-only SQL through the MCP gateway as <code>service-account-refund-agents</code>; no model</td><td>MCP gateway</td></tr>
+<tr><td>decide</td><td>policy-agent: rules (not found, already returned, outside 30 days unless damaged, above $5,000 → a person, else approve); the model only writes the explanation</td><td>A2A · LLM door</td></tr>
+<tr><td>a person</td><td><code>wait_condition</code> with a timeout: a reminder activity each interval; signal <code>decide</code> from an mcp-admin on the desk; no answer by the deadline means deny</td><td>Temporal timer + signal</td></tr>
+<tr><td>refund</td><td><code>issue_refund</code>: heartbeats every 2 s (8 s timeout), inserts <code>refunds(case_id PRIMARY KEY) … ON CONFLICT DO NOTHING</code>; a retry that finds the row returns it</td><td>worker · Postgres</td></tr>
+<tr><td>notify</td><td>comms-agent drafts the reply with a <code>&lt;PERSON&gt;</code> placeholder; the workflow fills in the first name</td><td>A2A · LLM door</td></tr>
+</table>
+
+<h2>Lessons</h2>
+<table>
+<tr><th>symptom</th><th>cause</th><th>fix</th></tr>
+<tr><td>Temporal Web UI signed in, then rendered nothing</td><td>the frontend calls itself through <code>publicClient</code>; via its own ClusterIP Service that hairpin call timed out (20 s) on Autopilot</td><td><code>server.publicClientHostPort: temporal-frontend-headless:7233</code></td></tr>
+<tr><td>an A2A agent answered any caller</td><td>a2a-sdk 1.x declares security schemes in the card but does not check tokens</td><td>the agent verifies the Keycloak JWT and the realm role itself; NetworkPolicy as the second lock</td></tr>
+<tr><td>ledger failed: <code>could not convert '2.**** **** **** 8889'</code></td><td>the gateway masks personal data in results; a long decimal looked like a card number</td><td>return <code>age_days</code> as an integer</td></tr>
+<tr><td>the reply said "order 81.0"</td><td>A2A data parts are protobuf <code>Struct</code>s: every number is a double</td><td>cast ids back to int at the edge</td></tr>
+<tr><td>a "money moved twice" test that proves nothing</td><td>killing the worker before the write only shows a retry</td><td>the drill waits for the refund row, then kills the writer; the retry must find it</td></tr>
+</table>
+
+<div class="foot">Built on GKE Autopilot in project bj-ai-platform · <a href="https://github.com/bhavishyajain545/gcp-ai-temporal-a2a">source</a></div>
+</div></body></html>

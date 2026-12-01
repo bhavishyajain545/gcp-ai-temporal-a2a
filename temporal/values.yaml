@@ -1,0 +1,72 @@
+# Temporal 1.32.2 (chart 1.8.0) on the shared ai-platform cluster, namespace `temporal`.
+# Persistence: the platform Postgres (project 1, ns mcp) — databases temporal + temporal_visibility, owned by role temporal
+# (created by sql/temporal.sql; the chart's schema job creates and migrates the tables).
+# Web UI: temporal.jainosoft.com through the Cloudflare tunnel, Keycloak OIDC sign-in (client temporal-ui).
+server:
+  image: {tag: 1.32.2}
+  replicaCount: 1
+  # The frontend calls itself (operator API, namespace lookups) through this address. Through the ClusterIP Service
+  # that call hairpins back to the same pod and timed out on this Autopilot cluster (20 s i/o timeouts, UI stuck
+  # blank); the headless Service resolves to the pod IP directly.
+  publicClientHostPort: "temporal-frontend-headless:7233"
+  resources: {requests: {cpu: 250m, memory: 384Mi}, limits: {memory: 768Mi}}
+  config:
+    logLevel: "warn"
+    persistence:
+      defaultStore: default
+      visibilityStore: visibility
+      numHistoryShards: 64            # fixed forever after the first install
+      datastores:
+        default:
+          sql:
+            createDatabase: false
+            manageSchema: true
+            pluginName: postgres12_pgx
+            driverName: postgres12_pgx
+            databaseName: temporal
+            connectAddr: "postgres.mcp.svc.cluster.local:5432"
+            connectProtocol: tcp
+            user: temporal
+            existingSecret: temporal-db
+            secretKey: password
+            maxConns: 20
+            maxIdleConns: 10
+        visibility:
+          sql:
+            createDatabase: false
+            manageSchema: true
+            pluginName: postgres12_pgx
+            driverName: postgres12_pgx
+            databaseName: temporal_visibility
+            connectAddr: "postgres.mcp.svc.cluster.local:5432"
+            connectProtocol: tcp
+            user: temporal
+            existingSecret: temporal-db
+            secretKey: password
+            maxConns: 10
+            maxIdleConns: 5
+    namespaces:
+      create: true
+      namespace:
+        - name: refunds
+          retention: 7d
+admintools:
+  image: {tag: "1.32.2"}
+  resources: {requests: {cpu: 50m, memory: 64Mi}}
+web:
+  image: {tag: 2.58.1}
+  resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
+  additionalEnvSecretName: temporal-ui-oidc     # TEMPORAL_AUTH_CLIENT_SECRET
+  additionalEnv:
+    - {name: TEMPORAL_AUTH_ENABLED, value: "true"}
+    - {name: TEMPORAL_AUTH_TYPE, value: oidc}
+    - {name: TEMPORAL_AUTH_PROVIDER_URL, value: "https://auth.jainosoft.com/realms/mcp"}
+    - {name: TEMPORAL_AUTH_CLIENT_ID, value: temporal-ui}
+    - {name: TEMPORAL_AUTH_CALLBACK_URL, value: "https://temporal.jainosoft.com/auth/sso/callback"}
+    - {name: TEMPORAL_AUTH_SCOPES, value: "openid,profile,email"}
+    - {name: TEMPORAL_AUTH_LABEL, value: "Keycloak (realm mcp)"}
+    - {name: TEMPORAL_AUTH_REDIRECT_TO_PROVIDER, value: "true"}
+    - {name: TEMPORAL_DEFAULT_NAMESPACE, value: refunds}
+    - {name: TEMPORAL_CODEC_ENDPOINT, value: ""}
+schema:
+  resources: {requests: {cpu: 50m, memory: 64Mi}}
