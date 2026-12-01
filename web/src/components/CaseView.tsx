@@ -169,7 +169,7 @@ function History({ rows }: { rows: HistoryRow[] }) {
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [rows.length]);
   return (
     <div className="rounded-2xl border border-line bg-card p-4">
-      <div className="mb-2 flex items-center gap-2 font-semibold"><Clock className="h-4 w-4 text-acc" /> Event history <span className="text-[12px] font-normal text-mut">what Temporal persisted · {rows.length} shown</span></div>
+      <div className="mb-2 flex items-center gap-2 font-semibold"><Clock className="h-4 w-4 text-acc" /> Event history <span className="text-[12px] font-normal text-mut">what Temporal persisted Â· {rows.length} shown</span></div>
       <div ref={box} className="max-h-[520px] overflow-auto">
         <table className="w-full text-[12.5px]"><tbody>
           {rows.map((r) => {
