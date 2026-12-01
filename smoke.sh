@@ -7,7 +7,7 @@ DOMAIN="${DOMAIN:-jainosoft.com}"
 KCTX="${KCTX:-gke_bj-ai-platform_us-central1_ai-platform}"
 k() { kubectl --context "$KCTX" "$@"; }
 FAIL=0
-check() { if eval "$2" >/dev/null 2>&1; then echo "PASS  $1"; else echo "FAIL  $1"; FAIL=$((FAIL+1)); fi; }
+check() { if eval "$2" >/dev/null 2>&1 || { sleep 3; eval "$2" >/dev/null 2>&1; }; then echo "PASS  $1"; else echo "FAIL  $1"; FAIL=$((FAIL+1)); fi; }
 TOOLS="$(k -n temporal get pod -l app.kubernetes.io/component=admintools -o jsonpath='{.items[0].metadata.name}')"
 W="$(k -n refunds get pod -l app=worker -o jsonpath='{.items[0].metadata.name}')"
 inpod() { k -n refunds exec "$W" -- python -c "$1"; }

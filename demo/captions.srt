@@ -1,0 +1,143 @@
+1
+00:00:00,300 --> 00:00:03,127
+Project five of the series: durable agents.
+
+2
+00:00:03,127 --> 00:00:05,823
+A customer refund is a Temporal workflow.
+
+3
+00:00:05,823 --> 00:00:12,069
+It hands the work to four agents that speak the A2A protocol: triage, ledger, policy and comms.
+
+4
+00:00:12,069 --> 00:00:20,616
+They run on the platform from the earlier projects: the MCP gateway for data, the LLM door for models, Presidio for personal data.
+
+5
+00:00:20,616 --> 00:00:23,969
+Large refunds wait for a person on a durable timer.
+
+6
+00:00:23,969 --> 00:00:33,108
+The refund itself is an activity that heartbeats and is idempotent, so a worker can die at any step and the money still moves exactly once.
+
+7
+00:00:36,172 --> 00:00:40,485
+Each agent publishes an A2A agent card that declares a bearer token scheme.
+
+8
+00:00:40,485 --> 00:00:45,776
+The SDK declares it but does not enforce it, so each agent checks the Keycloak token itself.
+
+9
+00:00:45,776 --> 00:00:47,041
+No token: four oh one.
+
+10
+00:00:47,041 --> 00:00:50,434
+A valid token without the orchestrator role: four oh three.
+
+11
+00:00:50,434 --> 00:00:54,460
+And a network policy lets only the Temporal workers open a connection.
+
+12
+00:00:56,532 --> 00:01:01,457
+On the refund desk, a customer says order eighty one arrived with a cracked screen.
+
+13
+00:01:01,457 --> 00:01:03,533
+Opening the case starts a workflow.
+
+14
+00:01:03,533 --> 00:01:08,636
+Triage masks the email before the model sees it and classifies the request as damaged.
+
+15
+00:01:08,636 --> 00:01:12,017
+The ledger agent reads the order through the MCP gateway.
+
+16
+00:01:12,017 --> 00:01:19,493
+Policy is code: within thirty days and under five thousand dollars, so it approves, and the model only writes the explanation.
+
+17
+00:01:19,493 --> 00:01:22,282
+The refund is paid, and comms drafts the reply.
+
+18
+00:01:22,282 --> 00:01:26,316
+The workflow puts the customer's name back in; no model ever saw it.
+
+19
+00:01:31,517 --> 00:01:35,148
+Order four seventy seven is over nine thousand dollars.
+
+20
+00:01:35,148 --> 00:01:37,326
+Policy says a person must decide.
+
+21
+00:01:37,326 --> 00:01:39,835
+The workflow parks on a durable timer.
+
+22
+00:01:39,835 --> 00:01:44,984
+Nothing is held in a worker's memory, and every minute a reminder is recorded.
+
+23
+00:01:44,984 --> 00:01:48,153
+Alice, an admin, reads the reasons and approves.
+
+24
+00:01:48,153 --> 00:01:53,765
+That approval is a signal into the workflow, which picks up exactly where it stopped.
+
+25
+00:02:03,932 --> 00:02:05,860
+Now the failure that matters.
+
+26
+00:02:05,860 --> 00:02:09,982
+A new case is auto approved, and the payment provider is slow.
+
+27
+00:02:09,982 --> 00:02:17,163
+The moment the refund row is written, the money has moved, the drill force deletes the worker that wrote it.
+
+28
+00:02:17,163 --> 00:02:18,559
+No graceful shutdown.
+
+29
+00:02:18,559 --> 00:02:25,074
+Temporal misses the heartbeats and, after eight seconds, retries the activity on the other worker.
+
+30
+00:02:25,074 --> 00:02:30,194
+The retry finds the row for this case and returns it instead of paying again.
+
+31
+00:02:30,194 --> 00:02:35,180
+One refund, two attempts, and the workflow finishes as if nothing happened.
+
+32
+00:02:45,580 --> 00:03:01,156
+Temporal's own Web UI, behind the same Keycloak sign-in, shows the timeline: each A2A call as an activity, the timer and the reminder, the signal, the refund, and every event that a new worker replays to carry on.
+
+33
+00:03:02,362 --> 00:03:19,017
+In the repository: the workflow and its time skipping tests, the agents and the A2A kit, the desk, the Helm values, the kill drill, and the lessons, including a self call in Temporal's frontend that timed out through its own service.
+
+34
+00:03:19,017 --> 00:03:25,450
+The pattern: durable steps, idempotent side effects, rules for money and models for words.
+
+35
+00:03:25,450 --> 00:03:27,308
+Next in the series: voice.
+
+36
+00:03:27,308 --> 00:03:28,738
+Thanks for watching.

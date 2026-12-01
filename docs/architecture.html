@@ -75,7 +75,7 @@ svg{width:100%;height:auto;display:block}
 <div id="log"></div></div>
 <div class="wm">bhavishyajain545 · gcp-ai-temporal-a2a</div>
 <script>
-const MEAS = window.MEASURED || ["auto-approved case: 4 A2A calls → refunded and replied in 26 s","large case: parked on a durable timer, reminder sent, approved by a person → refunded","worker killed after the money moved: retried on the other worker in ~20 s · 1 refund row, the retry said \"already refunded\"","agents: 401 without a token · 403 with the wrong role · NetworkPolicy blocks other pods","cost: ~3 model calls a case through the LLM door (flash / flash-lite)"];
+const MEAS = window.MEASURED || ["auto-approved case: 4 A2A calls → refunded and replied in 23 s","large case: parked on a durable timer, reminder sent, approved by a person → refunded","worker killed after the money moved: finished on the other worker 32 s later · 1 refund row, the retry said \"already refunded\"","agents: 401 without a token · 403 with the wrong role · NetworkPolicy blocks other pods","cost: ~3 model calls a case through the LLM door (flash / flash-lite)"];
 MEAS.forEach((t,i)=>{const el=document.getElementById('m'+(i+1)); if(el) el.textContent=t;});
 const log=document.getElementById('log'); function say(c,t){const d=document.createElement('div'); d.className=c; d.textContent=t; log.appendChild(d); while(log.children.length>5) log.removeChild(log.firstChild);}
 const IDS=['desk','tmp','admin','money','w1','w2','w3','w4','w5','w6','wa','wb','at','al','ap','ac','pii','mcp','door'];

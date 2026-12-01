@@ -51,7 +51,9 @@ import json, sys
 for e in json.load(sys.stdin)["events"]:
     t = e["eventType"]
     if "ACTIVITY_TASK_STARTED" in t: print(e["eventId"], t, "attempt", e["activityTaskStartedEventAttributes"].get("attempt"), e["activityTaskStartedEventAttributes"].get("identity"))
-    elif "TIMED_OUT" in t: print(e["eventId"], t, e["activityTaskTimedOutEventAttributes"]["failure"].get("message"))
+    elif "TIMED_OUT" in t:
+        a = next((v for k, v in e.items() if k.endswith("TimedOutEventAttributes")), {})
+        print(e["eventId"], t, (a.get("failure") or {}).get("message") or a.get("timeoutType", ""))
     elif "COMPLETED" in t and "ACTIVITY" in t: print(e["eventId"], t)
 '
 REPLAY="$(sql "SELECT count(*) FROM payment_attempts WHERE case_id='$WID' AND outcome='already refunded'" | tr -d '\r')"

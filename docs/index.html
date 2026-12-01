@@ -29,8 +29,8 @@ table{width:100%;border-collapse:collapse;margin:10px 0}th,td{text-align:left;pa
 
 <h2>Measured on the recorded run</h2>
 <div class="grid" id="cards">
-<div class="card"><div class="n" id="n1">26 s</div><div class="l">an auto-approved case end to end: four A2A calls (triage, ledger, policy, comms), the refund, the reply</div></div>
-<div class="card"><div class="n" id="n2">~20 s</div><div class="l">from killing the worker that had just moved the money to the case completing on the other worker (8 s heartbeat timeout + retry)</div></div>
+<div class="card"><div class="n" id="n1">23 s</div><div class="l">an auto-approved case end to end: four A2A calls (triage, ledger, policy, comms), the refund, the reply</div></div>
+<div class="card"><div class="n" id="n2">32 s</div><div class="l">from killing the worker that had just moved the money to the case completing on the other worker (8 s heartbeat timeout, retry, then the comms agent); ~20 s in the earlier drill run</div></div>
 <div class="card"><div class="n">1</div><div class="l">refund row per case, every time: the retry found the row (<code>PRIMARY KEY case_id</code>) and recorded "already refunded"</div></div>
 <div class="card"><div class="n">0</div><div class="l">workflow state held in a worker: the approval wait is a durable timer with reminders, the decision a signal</div></div>
 <div class="card"><div class="n">401 / 403</div><div class="l">what an agent answers without a token, and with a token that lacks the orchestrator role; a NetworkPolicy blocks every other pod</div></div>

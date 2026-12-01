@@ -215,9 +215,11 @@ async def main() -> None:
     await demo.scene("A2A agents", NARRATION["agents"], s2, hold=0.6)
 
     # ---- 3 an automatic refund on the desk ----
+    await desk.goto(f"{DESK}/", wait_until="load")
+    await desk.wait_for_selector("text=New refund case", timeout=30000)
+
     async def s3():
         await demo.capture(desk)
-        await desk.goto(f"{DESK}/", wait_until="load")
         await asyncio.sleep(1.5)
         await desk.get_by_role("button", name="Damaged, small order").click()
         await desk.fill("input >> nth=2", "6")
@@ -242,7 +244,8 @@ async def main() -> None:
 
     async def s4():
         await demo.capture(desk)
-        await desk.goto(f"{DESK}/", wait_until="load")
+        await desk.get_by_role("button", name="Refund desk").click()
+        await desk.wait_for_selector("text=New refund case", timeout=30000)
         await asyncio.sleep(1.0)
         await desk.get_by_role("button", name="Not delivered, large order").click()
         await desk.fill("input >> nth=2", "8")
@@ -280,7 +283,6 @@ async def main() -> None:
         p.wait()
 
     async def s5():
-        await demo.capture(desk)
         th = threading.Thread(target=run_drill, daemon=True)
         t0 = time.time()
         th.start()
@@ -291,7 +293,9 @@ async def main() -> None:
                 if m:
                     wid = m.group(1)
             await asyncio.sleep(0.5)
-        await desk.goto(f"{DESK}/cases/{wid}", wait_until="load")
+        await desk.evaluate("(w) => { window.history.pushState({}, '', '/cases/' + w); window.dispatchEvent(new PopStateEvent('popstate')); }", wid)
+        await desk.wait_for_selector("text=Money ledger", timeout=30000)
+        await demo.capture(desk)
         while th.is_alive() and time.time() - t0 < 300:
             await asyncio.sleep(1.0)
         await asyncio.sleep(3.0)
@@ -308,14 +312,16 @@ async def main() -> None:
     await demo.scene("Kill the paying worker", NARRATION["kill"], s5, hold=0.6)
 
     # ---- 6 Temporal Web UI ----
+    wid6 = big.get("wid") or big.get("kill")
+    await tui.goto(f"{TUI}/namespaces/refunds/workflows/{wid6}", wait_until="load")
+    try:
+        await tui.wait_for_selector("text=Timeline", timeout=60000)
+        await asyncio.sleep(3.0)
+    except Exception:
+        print("  ! temporal ui slow")
+
     async def s6():
         await demo.capture(tui)
-        wid = big.get("wid") or big.get("kill")
-        await tui.goto(f"{TUI}/namespaces/refunds/workflows/{wid}", wait_until="load")
-        try:
-            await tui.wait_for_selector("text=RefundWorkflow", timeout=40000)
-        except Exception:
-            print("  ! temporal ui slow")
         await asyncio.sleep(alen["temporal"] * 0.45)
         try:
             await tui.get_by_text("Event History", exact=False).first.click()
