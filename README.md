@@ -1,13 +1,15 @@
 # Durable refund agents: Temporal + A2A
 
+> **Live environment: offline.** The cluster behind this project has been cleaned up; the narrated demo and the docs show it running, and [REBUILD.md](REBUILD.md) recreates it on your own domain.
+
 Project 5 of the AI-platform series on one shared GKE Autopilot cluster. A customer refund is a **durable Temporal
 workflow** that hands work to **four A2A agents** (triage, ledger, policy, comms). Large refunds wait for a person:
 a durable timer sends reminders, and an approval arrives as a signal. The refund itself is an activity that sends
 heartbeats and is **idempotent on the workflow id**. You can kill the worker that is paying and the case still
 finishes on the other worker, with the money moved once.
 
-- Refund desk: https://refunds.jainosoft.com (Keycloak sign-in; only `mcp-admin` can approve)
-- Temporal Web UI: https://temporal.jainosoft.com (Keycloak OIDC)
+- Refund desk: `refunds.<your-domain>` (Keycloak sign-in; only `mcp-admin` can approve)
+- Temporal Web UI: `temporal.<your-domain>` (Keycloak OIDC)
 - Docs: https://bhavishyajain545.github.io/gcp-ai-temporal-a2a/
 
 ```
